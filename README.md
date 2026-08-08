@@ -168,6 +168,7 @@ The CC1 has none of this — its speed mode stays where you put it, so
 import asyncio
 from pycentauri import Printer, CC2Printer, connect_auto
 
+
 async def main():
     # Explicit CC1
     async with await Printer.connect("192.168.1.209") as printer:
@@ -188,6 +189,7 @@ async def main():
     async with await connect_auto("192.168.1.189", access_code="Ab3dEf") as printer:
         attrs = await printer.attributes()
         print(attrs.machine_name, attrs.firmware_version)
+
 
 asyncio.run(main())
 ```
