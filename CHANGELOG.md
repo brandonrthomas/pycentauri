@@ -4,6 +4,11 @@ All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and [Keep a
 Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [0.9.1] - 2026-08-07
+
+### Changed
+- Updated project repository URLs in package metadata. No code changes.
+
 ## [0.9.0] - 2026-07-15
 
 ### Added
