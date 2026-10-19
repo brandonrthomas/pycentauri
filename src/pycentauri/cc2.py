@@ -100,12 +100,16 @@ def _cc2_status_to_cc1(result: dict[str, Any]) -> dict[str, Any]:
     ps = result.get("print_status", {})
     led = result.get("led", {})
 
+    def _fan_pct(obj: dict[str, Any]) -> int:
+        raw = int(obj.get("speed", 0))
+        return round(raw * 100 / 255) if raw > 0 else 0
+
     fan_map = {
-        "ModelFan": int(fans_raw.get("fan", {}).get("speed", 0)),
-        "AuxiliaryFan": int(fans_raw.get("aux_fan", {}).get("speed", 0)),
-        "BoxFan": int(fans_raw.get("box_fan", {}).get("speed", 0)),
-        "ControllerFan": int(fans_raw.get("controller_fan", {}).get("speed", 0)),
-        "HeaterFan": int(fans_raw.get("heater_fan", {}).get("speed", 0)),
+        "ModelFan": _fan_pct(fans_raw.get("fan", {})),
+        "AuxiliaryFan": _fan_pct(fans_raw.get("aux_fan", {})),
+        "BoxFan": _fan_pct(fans_raw.get("box_fan", {})),
+        "ControllerFan": _fan_pct(fans_raw.get("controller_fan", {})),
+        "HeaterFan": _fan_pct(fans_raw.get("heater_fan", {})),
     }
 
     speed_pct = _SPEED_MODE_TO_PCT.get(gm.get("speed_mode", 1), 100)
@@ -536,7 +540,8 @@ class CC2Printer(Printer):
                 continue
             if not 0 <= int(val) <= 100:
                 raise ValueError(f"fan {label} speed {val} must be 0..100")
-            params[key] = int(val)
+            # CC2 firmware expects 0-255 PWM over MQTT method 1030.
+            params[key] = round(int(val) * 255 / 100)
         if not params:
             raise ValueError("at least one fan speed must be specified")
         result = await self._cc2_request(1030, params)

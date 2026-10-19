@@ -169,8 +169,8 @@ def test_status_translation_round_trip() -> None:
     assert st.temp_nozzle_target == 220
     assert st.temp_bed == 59.8
     assert st.coord == (104.1, 170.8, 9.0)
-    assert st.fan_speed["ModelFan"] == 100
-    assert st.fan_speed["ControllerFan"] == 255
+    assert st.fan_speed["ModelFan"] == 39  # PWM 100/255 → 39%
+    assert st.fan_speed["ControllerFan"] == 100  # PWM 255/255 → 100%
     assert st.raw["_cc2"]["gcode_move_speed"] == 3000
     assert st.raw["_cc2"]["speed_mode"] == 1
     assert st.raw["_cc2"]["remaining_time_sec"] == 40683
