@@ -698,18 +698,31 @@ class CC2Printer(Printer):
             )
 
     async def _lookup_total_layer(self, filename: str) -> None:
-        """Find ``filename`` in the file list and cache its layer count."""
+        """Find ``filename`` in the file list and cache its layer count.
+
+        Pages through the list: the printer caps each response (200/page
+        observed), so a library larger than one page would otherwise never
+        match a file past the first page.
+        """
+        page = 200
         for storage in ("local", "u-disk"):
-            try:
-                result = await self.list_files(storage, limit=200)
-            except Exception:
-                continue
-            for f in result.get("file_list", []):
-                if f.get("filename") == filename:
-                    layer = f.get("layer")
-                    if isinstance(layer, int) and layer > 0:
-                        self._total_layer_cache[filename] = layer
-                    return
+            offset = 0
+            while True:
+                try:
+                    result = await self.list_files(storage, offset=offset, limit=page)
+                except Exception:
+                    break
+                file_list = result.get("file_list", [])
+                for f in file_list:
+                    if f.get("filename") == filename:
+                        layer = f.get("layer")
+                        if isinstance(layer, int) and layer > 0:
+                            self._total_layer_cache[filename] = layer
+                        return
+                offset += len(file_list)
+                total = result.get("total")
+                if len(file_list) < page or not isinstance(total, int) or offset >= total:
+                    break
 
     async def disk_info(self) -> dict[str, Any]:
         """Return disk usage (method 1048): ``total_bytes`` and ``used_bytes``."""

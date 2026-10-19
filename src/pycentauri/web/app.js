@@ -839,15 +839,31 @@ async function loadFiles() {
   if (!filesSupported) return;
   const storage = $("files-storage").value;
   try {
-    const r = await fetch(`/files?storage=${encodeURIComponent(storage)}&limit=200`);
-    if (r.status === 501) {
-      filesSupported = false;
-      $("files-panel").hidden = true;
-      return;
+    const PAGE = 200;
+    let offset = 0;
+    let all = [];
+    let total = 0;
+    // Page through until the whole list is collected — the printer caps each
+    // response (200/page), so a library larger than one page would truncate.
+    for (;;) {
+      const r = await fetch(
+        `/files?storage=${encodeURIComponent(storage)}&offset=${offset}&limit=${PAGE}`,
+      );
+      if (r.status === 501) {
+        filesSupported = false;
+        $("files-panel").hidden = true;
+        return;
+      }
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const data = await r.json();
+      const page = (data && data.file_list) || [];
+      all = all.concat(page);
+      total = (data && data.total) || all.length;
+      offset += page.length;
+      if (!page.length || page.length < PAGE || all.length >= total) break;
     }
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
     $("files-panel").hidden = false;
-    renderFiles(await r.json());
+    renderFiles({ file_list: all, total });
   } catch (_) {
     // transient (504 cooldown / reconnect) — keep what's on screen.
     return;
