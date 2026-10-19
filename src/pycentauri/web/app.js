@@ -504,6 +504,12 @@ function wireAdjust() {
   for (const btn of document.querySelectorAll("#adjust .adj-apply")) {
     btn.addEventListener("click", () => applyAdjust(btn.dataset.target, getters));
   }
+  for (const [base] of Object.entries(getters)) {
+    const num = $(`adj-${base}`);
+    if (num) num.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); applyAdjust(base, getters); }
+    });
+  }
   for (const btn of document.querySelectorAll("#adj-speed-modes .adj-mode")) {
     btn.addEventListener("click", () => applySpeedMode(btn.dataset.mode));
   }
