@@ -555,7 +555,7 @@ class CC2Printer(Printer):
         chamber: float | None = None,
     ) -> sdcp.ParsedMessage:
         self._require_control("set_temperatures")
-        params: dict[str, float] = {}
+        params: dict[str, int] = {}
         for label, key, val, lo, hi in (
             ("nozzle", "extruder", nozzle, 0, 300),
             ("bed", "heater_bed", bed, 0, 110),
@@ -565,7 +565,10 @@ class CC2Printer(Printer):
                 continue
             if not lo <= float(val) <= hi:
                 raise ValueError(f"{label} target {val}°C out of safe range {lo}..{hi}")
-            params[key] = float(val)
+            # Firmware wants an integer °C; a JSON float (e.g. 227.0) is
+            # rejected with error_code=1003 (confirmed 2026-10-18 by comparing
+            # the stock app's accepted {"extruder":227} against our 227.0).
+            params[key] = round(float(val))
         if not params:
             raise ValueError("at least one temperature target must be specified")
         result = await self._cc2_request(1028, params)

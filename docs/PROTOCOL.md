@@ -660,7 +660,7 @@ apart. Observed 2026-07-04 on firmware 01.03.02.51.
 | 1023 | `RESUME_PRINT` | `{}` | `error_code: 1010` when idle (expected), confirmed responsive |
 | 1026 | `HOME_AXES` | `{}` | `error_code: 0`, physically homes the axes, triggers 6000 push |
 | 1027 | `MOVE_AXES` | `{"axis":"Z","step":<mm>}` | `error_code: 1003` (may require homing first) |
-| 1028 | `SET_TEMPERATURE` | `{"extruder": <°C>, "heater_bed": <°C>}` | `error_code: 0` |
+| 1028 | `SET_TEMPERATURE` | `{"extruder": <°C int>, "heater_bed": <°C int>}` — any subset of `extruder`/`heater_bed`/`box`; targets must be **integers** (a JSON float like `227.0` is rejected `error_code: 1003`, confirmed 2026-10-18 against the stock app's accepted `{"extruder":227}`). Accepted mid-print. | `error_code: 0` |
 | 1029 | `SET_LIGHT` | `{"power": <0\|1>}` | `error_code: 0`. Param is `power` (not `status`), captured from Orca 2026-07-14. Current state reads back as `led.status`. |
 | 1030 | `SET_FAN_SPEED` | `{"fan": <0-255>, "aux_fan": <0-255>, "box_fan": <0-255>}` | `error_code: 0`, fan physically responds |
 | 1031 | `SET_PRINT_SPEED` | `{"mode": <0-3>}` | `error_code: 1010` when idle (expected — only effective mid-print) |
