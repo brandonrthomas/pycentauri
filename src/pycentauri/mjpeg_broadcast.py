@@ -38,6 +38,10 @@ CONNECT_WAIT_S = 8.0
 #: socket stays open (observed 2026-07-09 on CC1: ESTAB connection, zero
 #: frames until service restart).
 STALE_TIMEOUT_S = 15.0
+#: Cap on how long ``_open_source()`` may block.  The printer's MJPEG server
+#: sometimes accepts TCP but never sends response headers (slot exhaustion);
+#: without a timeout the reader loop hangs forever.
+OPEN_TIMEOUT_S = 20.0
 _BACKOFF_START = 1.0
 _BACKOFF_MAX = 10.0
 
@@ -113,7 +117,12 @@ class CameraBroadcaster:
         backoff = _BACKOFF_START
         while not self._closing:
             try:
-                upstream = await self._open_source()
+                upstream = await asyncio.wait_for(self._open_source(), timeout=OPEN_TIMEOUT_S)
+            except (TimeoutError, asyncio.TimeoutError):
+                log.warning("camera upstream open timed out (%ds)", OPEN_TIMEOUT_S)
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2, _BACKOFF_MAX)
+                continue
             except Exception as err:
                 log.warning("camera upstream connect failed: %r", err)
                 await asyncio.sleep(backoff)
@@ -145,7 +154,7 @@ class CameraBroadcaster:
     async def _httpx_open(self) -> _Upstream:
         url = self._url_factory()
         client = httpx.AsyncClient(
-            timeout=httpx.Timeout(connect=5.0, read=None, write=10.0, pool=5.0)
+            timeout=httpx.Timeout(connect=5.0, read=STALE_TIMEOUT_S * 2, write=10.0, pool=5.0)
         )
         cm = client.stream("GET", url)
         resp = await cm.__aenter__()
