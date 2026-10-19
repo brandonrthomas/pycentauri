@@ -809,15 +809,26 @@ function renderFiles(data) {
     const bits = [fmtSize(f.size)];
     if (f.layer) bits.push(`${f.layer}L`);
     meta.textContent = bits.join(" · ");
-    row.append(name, meta);
+    const exp = document.createElement("a");
+    exp.className = "btn files-export";
+    exp.href = `/files/download?filename=${encodeURIComponent(f.filename)}&storage=${encodeURIComponent(storage)}`;
+    exp.textContent = "Export";
+    exp.title = "Download file";
+    row.append(name, meta, exp);
     if (filesControlEnabled) {
+      const print = document.createElement("button");
+      print.className = "btn files-print";
+      print.type = "button";
+      print.textContent = "Print";
+      print.title = "Start print";
+      print.addEventListener("click", () => startPrintFile(f.filename, storage));
       const del = document.createElement("button");
       del.className = "btn files-del";
       del.type = "button";
       del.textContent = "✕";
       del.title = "Delete";
       del.addEventListener("click", () => deleteFile(f.filename, storage));
-      row.appendChild(del);
+      row.append(print, del);
     }
     listEl.appendChild(row);
   }
@@ -865,6 +876,22 @@ async function deleteFile(name, storage) {
     setTimeout(loadFiles, 1500);
   } catch (e) {
     setFilesMsg(`delete failed — ${e.message}`, "err");
+  }
+}
+
+async function startPrintFile(name, storage) {
+  if (!confirm(`Start printing "${name}"?`)) return;
+  setFilesMsg(`starting ${name}…`);
+  try {
+    const r = await fetch("/print/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: name, storage }),
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}: ${await r.text()}`);
+    setFilesMsg(`started ${name}`, "ok");
+  } catch (e) {
+    setFilesMsg(`start failed — ${e.message}`, "err");
   }
 }
 
@@ -924,6 +951,15 @@ function renderHistory(data) {
     when.className = "files-size";
     when.textContent = fmtDate(t.end_time || t.begin_time);
     row.appendChild(when);
+    if (filesControlEnabled && t.task_name) {
+      const reprint = document.createElement("button");
+      reprint.className = "btn files-print";
+      reprint.type = "button";
+      reprint.textContent = "Print";
+      reprint.title = "Reprint";
+      reprint.addEventListener("click", () => startPrintFile(t.task_name, "local"));
+      row.appendChild(reprint);
+    }
     listEl.appendChild(row);
   }
 }
@@ -1004,6 +1040,7 @@ function noteStatusForPoll(pstatus) {
   const wasActive = prev != null && !IDLE_STATUSES.has(prev);
   const nowActive = pstatus != null && !IDLE_STATUSES.has(pstatus);
   if (wasActive !== nowActive) schedulePoll(); // retune immediately
+  if (!wasActive && nowActive) loadCanvas();   // refresh filament state on print start
 }
 
 (async function main() {
@@ -1022,6 +1059,7 @@ function noteStatusForPoll(pstatus) {
   await pollOnce();
   connectSSE();
   setInterval(loadInfo, 60000);
+  setInterval(loadCanvas, 60000);
   // RTSP state changes are external, poll occasionally.
   setInterval(loadRtsp, 8000);
   schedulePoll();

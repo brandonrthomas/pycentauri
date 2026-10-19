@@ -649,6 +649,22 @@ body {
   color: var(--fg-faint);
   white-space: nowrap;
 }
+.files-export {
+  padding: 1px 6px;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--fg-dim);
+  text-decoration: none;
+}
+.files-export:hover { color: var(--fg); border-color: var(--fg); }
+.files-print {
+  padding: 1px 6px;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.files-print:hover { color: var(--fg); background: var(--accent); }
 .files-del {
   padding: 1px 6px;
   font-size: 11px;

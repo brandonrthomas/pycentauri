@@ -15,6 +15,7 @@ import logging
 from collections.abc import AsyncIterator
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, ClassVar
+from urllib.parse import quote
 
 import websockets
 from typing_extensions import Self
@@ -360,6 +361,11 @@ class Printer:
             "Disk info is not available on the CC1 over SDCP. It currently "
             "requires a Centauri Carbon 2 (MQTT method 1048)."
         )
+
+    def file_download_url(self, filename: str, storage: str = "local") -> str:
+        """HTTP URL to download a gcode file from the printer."""
+        prefix = "/udisk" if storage in ("u-disk", "udisk", "usb") else "/local"
+        return f"http://{self.host}/downloadFile{prefix}/{quote(filename, safe='')}"
 
     async def print_history(self) -> dict[str, Any]:
         """Return print history (SDCP Cmd 320 + 321).

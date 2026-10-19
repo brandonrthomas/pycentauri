@@ -598,6 +598,43 @@ def create_app(
             raise HTTPException(status_code=502, detail=str(err)) from err
         return {"ok": True, "deleted": filenames, "response": result}
 
+    @app.get("/files/download", tags=["read"])
+    async def download_file(
+        manager: PrinterManager = Depends(get_manager),
+        filename: str = "",
+        storage: str = "local",
+    ) -> StreamingResponse:
+        """Stream a gcode file from the printer to the browser."""
+        if not filename:
+            raise HTTPException(status_code=400, detail="filename is required")
+        if (
+            "/" in filename
+            or "\\" in filename
+            or filename in (".", "..")
+            or any(ord(c) < 32 for c in filename)
+        ):
+            raise HTTPException(status_code=400, detail="invalid filename")
+        import httpx
+
+        url = manager.printer.file_download_url(filename, storage)
+        client = httpx.AsyncClient(timeout=httpx.Timeout(connect=10, read=300, write=10, pool=10))
+
+        async def stream() -> AsyncIterator[bytes]:
+            try:
+                async with client.stream("GET", url) as resp:
+                    resp.raise_for_status()
+                    async for chunk in resp.aiter_bytes(chunk_size=65536):
+                        yield chunk
+            finally:
+                await client.aclose()
+
+        safe = filename.replace('"', "_")
+        return StreamingResponse(
+            stream(),
+            media_type="application/octet-stream",
+            headers={"Content-Disposition": f'attachment; filename="{safe}"'},
+        )
+
     @app.get("/disk", tags=["read"])
     async def disk_info(
         manager: PrinterManager = Depends(get_manager),

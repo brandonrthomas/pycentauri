@@ -20,6 +20,7 @@ import random
 import time
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any, ClassVar
+from urllib.parse import quote
 
 import paho.mqtt.client as mqtt
 from typing_extensions import Self
@@ -705,6 +706,16 @@ class CC2Printer(Printer):
     async def disk_info(self) -> dict[str, Any]:
         """Return disk usage (method 1048): ``total_bytes`` and ``used_bytes``."""
         return await self._cc2_request(1048, {})
+
+    def file_download_url(self, filename: str, storage: str = "local") -> str:
+        """HTTP URL to download a gcode file from the printer."""
+        path = {
+            "sdcard": "/download/sdcard",
+            "udisk": "/download/udisk",
+            "u-disk": "/download/udisk",
+            "usb": "/download/udisk",
+        }.get(storage, "/download")
+        return f"http://{self.host}{path}?file_name={quote(filename, safe='')}"
 
     async def print_history(self) -> dict[str, Any]:
         """Return print history (method 1036): ``history_task_list`` (full list)."""
