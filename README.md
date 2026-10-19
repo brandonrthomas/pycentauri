@@ -420,6 +420,14 @@ reports code 27 the entire time the head is parked there mid-print.
 - **The webcam is unauthenticated.** MJPEG on `:8080` (any path) is open
   to anyone on your LAN, access code or not. That's the firmware's
   choice, not ours.
+- **The webcam server is fragile — don't hammer it.** The embedded MJPEG
+  server on `:8080` can crash under sustained connection churn (observed:
+  polling `/snapshot` every 60 s crashed it after ~40 min, mid-print). When
+  it dies the port refuses connections and `/snapshot` returns 502, while
+  the print continues unaffected — but only a reboot brings the camera
+  back, which you can't do mid-print. Grab snapshots sparingly; for a live
+  view prefer the shared `/stream` (one upstream connection) over repeated
+  `/snapshot` calls.
 - **Rate limiting.** Rapid-fire MQTT requests (3+ back-to-back) trip a
   cooldown of a few seconds during which the broker silently drops
   responses. pycentauri's polling cadence stays under it; your scripts
