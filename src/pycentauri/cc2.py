@@ -46,6 +46,11 @@ log = logging.getLogger(__name__)
 MQTT_PORT = 1883
 CC2_USERNAME = "elegoo"
 PING_INTERVAL_S = 30.0
+# Re-send api_register this often until the printer acks it. After a printer
+# reboot the broker accepts our reconnect a few seconds before the app
+# subscribes to api_register, so a single register sent from _on_connect can
+# land on nobody (observed 2026-10-25: dashboard request-deaf for 6 h).
+REGISTER_RETRY_S = 3.0
 _SPEED_MODE_TO_PCT = {0: 50, 1: 100, 2: 130, 3: 160}
 # On firmware 02.01.00.00 the 6000 real-time pushes report gcode_move.speed_mode
 # as the *current move's* speed factor, which oscillates 1/2 every push as the
@@ -385,6 +390,12 @@ class CC2Printer(Printer):
     async def _ping_loop(self) -> None:
         topic = f"elegoo/{self._serial_number}/{self._client_id}/api_request"
         while not self._closed:
+            if not self._registered.is_set():
+                await asyncio.sleep(REGISTER_RETRY_S)
+                if not self._registered.is_set() and self._mqtt is not None:
+                    log.info("CC2 registration not acknowledged yet, re-sending")
+                    self._publish_register()
+                continue
             await asyncio.sleep(PING_INTERVAL_S)
             if self._mqtt is not None:
                 self._mqtt.publish(topic, '{"type": "PING"}', qos=0)
@@ -785,7 +796,10 @@ class CC2Printer(Printer):
             client.subscribe(f"elegoo/{self._serial_number}/#", qos=0)
             # Register on every (re)connect — the printer forgets clients
             # across its own reboots and broker restarts, and without
-            # registration it stops routing pushes to us.
+            # registration it stops routing pushes to us. Clear the ack
+            # first so the ping loop retries until this one is answered.
+            if self._loop:
+                self._loop.call_soon_threadsafe(self._registered.clear)
             self._publish_register()
             if self._loop:
                 self._loop.call_soon_threadsafe(self._mqtt_connected.set)
@@ -845,6 +859,9 @@ class CC2Printer(Printer):
         """Complete a pending request future. Runs on the asyncio loop."""
         fut = self._pending_mqtt.get(req_id)
         if fut is not None and not fut.done():
+            # An answer to one of our requests proves the printer knows us,
+            # even if it ignored a duplicate register as "already exists".
+            self._registered.set()
             fut.set_result(result)
 
     def _apply_push(self, result: dict[str, Any]) -> None:

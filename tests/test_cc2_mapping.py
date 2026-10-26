@@ -439,3 +439,41 @@ def test_debounce_holds_display_when_no_pin() -> None:
         payload = _sm_payload(3)
         p._stabilize_speed_mode(payload)
     assert payload["_cc2"]["speed_mode"] == 3
+
+
+# --- registration retry ------------------------------------------------------
+
+
+class _RecordingMqtt:
+    def __init__(self) -> None:
+        self.published: list[str] = []
+
+    def publish(self, topic: str, payload: str, qos: int = 0) -> None:
+        self.published.append(topic)
+
+
+async def test_register_resent_until_acked(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A register lost after a printer reboot is retried, then stops on ack."""
+    import asyncio
+
+    import pycentauri.cc2 as cc2
+
+    monkeypatch.setattr(cc2, "REGISTER_RETRY_S", 0.01)
+    p = _printer()
+    p._serial_number = "SN"
+    fake = _RecordingMqtt()
+    p._mqtt = fake
+    task = asyncio.create_task(p._ping_loop())
+    await asyncio.sleep(0.05)
+    sent = fake.published.count("elegoo/SN/api_register")
+    assert sent >= 2  # unacked -> keeps re-sending
+
+    p._loop = asyncio.get_running_loop()
+    fut = p._loop.create_future()
+    p._pending_mqtt[1] = fut
+    p._resolve_request(1, {})  # any answer to us proves registration
+    assert p._registered.is_set()
+    await asyncio.sleep(0.05)
+    assert fake.published.count("elegoo/SN/api_register") <= sent + 1
+    p._closed = True
+    task.cancel()
