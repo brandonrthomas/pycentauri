@@ -17,6 +17,7 @@ import contextlib
 import json
 import logging
 import random
+import re
 import time
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -42,6 +43,33 @@ if TYPE_CHECKING:
     from pycentauri import upload as upload_module
 
 log = logging.getLogger(__name__)
+
+_TOKEN_RE = re.compile(r"(X-Token=)[^&\s\"']+", re.IGNORECASE)
+
+
+class _RedactAccessCode(logging.Filter):
+    """Mask ``X-Token=<access code>`` in log records.
+
+    The CC2's HTTP API only accepts the access code as a query parameter
+    (a header is rejected with 401), and httpx logs every request URL at
+    INFO. ``centauri server`` logs at INFO, so without this the printer's
+    access code lands in the journal on every (re)connect.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        msg = record.getMessage()
+        if "x-token=" in msg.lower():
+            record.msg = _TOKEN_RE.sub(r"\1<redacted>", msg)
+            record.args = ()
+        return True
+
+
+def _install_token_redaction() -> None:
+    for name in ("httpx", "httpcore"):
+        lg = logging.getLogger(name)
+        if not any(isinstance(f, _RedactAccessCode) for f in lg.filters):
+            lg.addFilter(_RedactAccessCode())
+
 
 MQTT_PORT = 1883
 CC2_USERNAME = "elegoo"
@@ -992,6 +1020,7 @@ async def _fetch_serial(host: str, access_code: str, timeout: float = 5.0) -> st
     import httpx
 
     url = f"http://{host}/system/info"
+    _install_token_redaction()
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             resp = await client.get(url, params={"X-Token": access_code})
@@ -1011,7 +1040,13 @@ async def _fetch_serial(host: str, access_code: str, timeout: float = 5.0) -> st
             f"{host} rejected the access code (HTTP 401). "
             "Check the code shown on the printer's screen."
         )
-    resp.raise_for_status()
+    if resp.is_error:
+        # Not raise_for_status(): its message embeds the request URL, which
+        # carries the access code.
+        raise PrinterError(
+            f"{host} returned HTTP {resp.status_code} for /system/info while "
+            "fetching the serial number"
+        )
     data = resp.json()
     sn: str = data.get("system_info", {}).get("sn", "")
     if not sn:
