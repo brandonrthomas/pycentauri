@@ -55,6 +55,21 @@ async def test_read_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
         r = await client.get("/ui/", follow_redirects=False)
         assert r.status_code == 200
         assert "<!DOCTYPE html>" in r.text
+        assert 'rel="manifest"' in r.text
+
+        # Home-screen install: manifest + icons ship with the dashboard.
+        r = await client.get("/ui/manifest.webmanifest")
+        assert r.status_code == 200
+        assert r.headers["content-type"].startswith("application/manifest+json")
+        manifest = r.json()
+        assert manifest["display"] == "standalone"
+        for icon in manifest["icons"]:
+            r = await client.get(f"/ui/{icon['src']}")
+            assert r.status_code == 200, icon["src"]
+            assert r.headers["content-type"] == "image/png"
+        assert any(i.get("purpose") == "maskable" for i in manifest["icons"])
+        r = await client.get("/ui/apple-touch-icon.png")
+        assert r.status_code == 200
 
         r = await client.get("/status")
         assert r.status_code == 200

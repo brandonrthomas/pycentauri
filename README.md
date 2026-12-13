@@ -250,6 +250,13 @@ with per-tray color swatches and an auto-refill toggle (CC2), and RTSP
 bridge controls. Control panels only render when the server was started
 with `--enable-control`.
 
+It can also be added to a phone's home screen and opens full-screen like
+an app. On iPhone/iPad, use Safari's **Share → Add to Home Screen**; this
+works over plain `http://` on the LAN. On Android, Chrome's **Install app**
+needs the dashboard served over HTTPS (for example behind your
+authenticating reverse proxy); over plain `http://` Chrome only offers a
+home-screen shortcut that opens in a browser tab.
+
 ### Endpoints
 
 | Method | Path | Notes |
