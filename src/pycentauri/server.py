@@ -29,6 +29,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import mimetypes
 import os
 import subprocess
 import tempfile
@@ -745,6 +746,9 @@ def create_app(
             resp.headers["Cache-Control"] = "no-cache"
             return resp
 
+    # Python < 3.13 doesn't map .webmanifest; browsers expect this type for
+    # the dashboard's "Add to Home Screen" / install manifest.
+    mimetypes.add_type("application/manifest+json", ".webmanifest")
     _web_root = resource_files("pycentauri").joinpath("web")
     if _web_root.is_dir():
         app.mount("/ui", _NoCacheStatic(directory=str(_web_root), html=True), name="ui")

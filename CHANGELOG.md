@@ -4,6 +4,16 @@ All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and [Keep a
 Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+- **Home-screen install for the web dashboard.** `/ui/` now ships a web app
+  manifest, app icons (including an Android maskable icon) and the iOS
+  `apple-touch-icon`/standalone tags, so "Add to Home Screen" (iOS) or
+  "Install app" (Android Chrome, over HTTPS) opens the dashboard full-screen
+  with a proper icon. Static files only; no service worker, no caching, no
+  change to the API.
+
 ## [0.9.1] - 2026-08-07
 
 ### Changed
