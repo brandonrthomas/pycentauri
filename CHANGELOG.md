@@ -4,6 +4,18 @@ All notable changes to this project are documented here. This project follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and [Keep a
 Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Security
+- **The CC2 access code no longer appears in logs or error messages.** The
+  serial-number bootstrap (`GET /system/info?X-Token=...`) is logged by httpx at
+  INFO, and `centauri server` logs at INFO, so the printer's access code was
+  written to the journal on every start and reconnect. httpx/httpcore records
+  now have `X-Token` masked, and a non-2xx bootstrap response raises a
+  `PrinterError` without the request URL (previously `raise_for_status()`
+  embedded it). The code still has to travel in the query string: the CC2
+  rejects it as a header (HTTP 401).
+
 ## [0.9.1] - 2026-08-07
 
 ### Changed

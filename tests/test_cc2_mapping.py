@@ -477,3 +477,60 @@ async def test_register_resent_until_acked(monkeypatch: pytest.MonkeyPatch) -> N
     assert fake.published.count("elegoo/SN/api_register") <= sent + 1
     p._closed = True
     task.cancel()
+
+
+# --- access code never reaches logs or error messages -------------------------
+
+
+def test_token_redaction_filter_masks_httpx_request_line(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """httpx logs request URLs at INFO; the CC2 access code rides in the query."""
+    import logging
+
+    from pycentauri import cc2
+
+    cc2._install_token_redaction()
+    cc2._install_token_redaction()  # idempotent
+    lg = logging.getLogger("httpx")
+    assert sum(isinstance(f, cc2._RedactAccessCode) for f in lg.filters) == 1
+
+    with caplog.at_level(logging.INFO, logger="httpx"):
+        lg.info(
+            'HTTP Request: %s %s "%s %d %s"',
+            "GET",
+            "http://192.0.2.1/system/info?X-Token=Ab3dEf",
+            "HTTP/1.1",
+            200,
+            "OK",
+        )
+    assert "Ab3dEf" not in caplog.text
+    assert "X-Token=<redacted>" in caplog.text
+
+
+async def test_fetch_serial_http_error_does_not_leak_access_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A non-401 HTTP error must not echo the request URL (which holds the code)."""
+    import httpx
+
+    from pycentauri import cc2
+    from pycentauri.client import PrinterError
+
+    class _ErrClient:
+        def __init__(self, *a: Any, **k: Any) -> None: ...
+        async def __aenter__(self) -> _ErrClient:
+            return self
+
+        async def __aexit__(self, *a: Any) -> bool:
+            return False
+
+        async def get(self, url: str, params: dict[str, str] | None = None, **k: Any) -> Any:
+            req = httpx.Request("GET", url, params=params)
+            return httpx.Response(500, request=req)
+
+    monkeypatch.setattr(httpx, "AsyncClient", _ErrClient)
+    with pytest.raises(PrinterError) as exc:
+        await cc2._fetch_serial("192.0.2.1", "Ab3dEf")
+    assert "Ab3dEf" not in str(exc.value)
+    assert "HTTP 500" in str(exc.value)
